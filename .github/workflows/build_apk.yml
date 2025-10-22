@@ -1,0 +1,53 @@
+name: Build Kivy APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.10"
+
+    - name: Install Buildozer & deps
+      run: |
+        sudo apt update
+        sudo apt install -y openjdk-17-jdk unzip zip git wget libz-dev python3-pip python3-venv
+        pip install --upgrade pip setuptools wheel Cython
+        pip install buildozer
+
+    - name: Prepare Android SDK & NDK
+      run: |
+        export ANDROID_HOME=$HOME/android-sdk
+        export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+        mkdir -p $ANDROID_HOME/cmdline-tools/latest
+        cd $ANDROID_HOME/cmdline-tools/latest
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+        unzip -q commandlinetools-linux-11076708_latest.zip
+        yes | ./bin/sdkmanager --licenses || true
+        yes | ./bin/sdkmanager "platforms;android-31" "build-tools;31.0.0" "platform-tools" "ndk;25.1.8937393" || true
+
+    - name: Verify Buildozer spec
+      run: |
+        cat buildozer.spec | head -n 20
+        echo "✅ buildozer.spec detected"
+
+    - name: Build Kivy APK
+      run: |
+        buildozer android debug || buildozer android debug deploy run logcat
+
+    - name: Upload APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: XT-ScalperPro-APK
+        path: bin/*.apk
